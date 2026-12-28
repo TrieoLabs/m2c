@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"m2c/pkg/rules"
+	"github.com/trieoLabs/m2c/pkg/rules"
 )
 
 type WhatsAppWebhookPayload struct {
