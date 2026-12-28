@@ -20,10 +20,10 @@ var marketingTriggerWords = []string{
 }
 
 type Client struct {
-	AccessToken string
+	AccessToken   string
 	PhoneNumberID string
-	BaseURL     string
-	HTTPClient  *http.Client
+	BaseURL       string
+	HTTPClient    *http.Client
 }
 
 func NewClient() *Client {
@@ -35,10 +35,10 @@ func NewClient() *Client {
 	}
 
 	return &Client{
-		AccessToken: token,
+		AccessToken:   token,
 		PhoneNumberID: phoneID,
-		BaseURL:     baseURL,
-		HTTPClient:  &http.Client{},
+		BaseURL:       baseURL,
+		HTTPClient:    &http.Client{},
 	}
 }
 
