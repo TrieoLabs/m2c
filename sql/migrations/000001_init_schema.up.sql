@@ -33,12 +33,14 @@ CREATE TABLE leads (
     status VARCHAR(20) NOT NULL DEFAULT 'new',
     score INTEGER NOT NULL DEFAULT 0,
     score_reason TEXT,
+    last_interaction_at TIMESTAMP WITH TIME ZONE,
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+    UNIQUE (tenant_id, caller_phone_number)
 );
 
-CREATE INDEX idx_leads_tenant_caller ON leads (tenant_id, caller_phone_number);
-CREATE INDEX idx_leads_created_at ON leads (tenant_id, created_at);
+CREATE INDEX idx_leads_tenant_status ON leads (tenant_id, status);
+CREATE INDEX idx_leads_caller ON leads (caller_phone_number);
 
 -- Call Events Table
 CREATE TABLE call_events (
@@ -46,7 +48,7 @@ CREATE TABLE call_events (
     tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
     lead_id UUID REFERENCES leads(id) ON DELETE SET NULL,
     caller_phone_number VARCHAR(20) NOT NULL,
-    receiver_phone_number VARCHAR(20) NOT NULL,
+    called_phone_number VARCHAR(20) NOT NULL,
     call_status VARCHAR(50) NOT NULL,
     provider_call_id VARCHAR(255),
     raw_payload JSONB,
@@ -54,6 +56,7 @@ CREATE TABLE call_events (
 );
 
 CREATE INDEX idx_call_events_tenant ON call_events (tenant_id);
+CREATE INDEX idx_call_events_lead ON call_events (lead_id);
 
 -- Outbox Messages Table
 CREATE TABLE outbox_messages (
@@ -64,7 +67,8 @@ CREATE TABLE outbox_messages (
     template_name VARCHAR(100) NOT NULL,
     payload JSONB NOT NULL,
     status VARCHAR(20) NOT NULL DEFAULT 'pending',
-    attempts INTEGER NOT NULL DEFAULT 0,
+    retry_count INTEGER NOT NULL DEFAULT 0,
+    max_retries INTEGER NOT NULL DEFAULT 3,
     next_attempt_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
     error_message TEXT,
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
