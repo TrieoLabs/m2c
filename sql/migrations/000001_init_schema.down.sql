@@ -1,0 +1,9 @@
+DROP TABLE IF EXISTS opt_outs;
+DROP TABLE IF EXISTS scoring_rules;
+DROP TABLE IF EXISTS outbox_messages;
+DROP TABLE IF EXISTS call_events;
+DROP TABLE IF EXISTS leads;
+DROP TABLE IF EXISTS business_hours;
+DROP TABLE IF EXISTS tenants;
+
+DROP EXTENSION IF EXISTS "uuid-ossp";
