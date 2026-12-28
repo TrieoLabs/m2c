@@ -42,7 +42,7 @@ func ParseWhatsAppInbound(r *http.Request) ([]ProcessedMessage, error) {
 				score := rules.ScoreMessage(msg.Text.Body)
 				results = append(results, ProcessedMessage{
 					Sender: msg.From,
-					body:   msg.Text.Body,
+					Body:   msg.Text.Body,
 					Score:  score,
 				})
 			}
