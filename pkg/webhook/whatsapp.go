@@ -14,7 +14,7 @@ type WhatsAppWebhookPayload struct {
 				Messages []struct {
 					From string `json:"from"`
 					Text struct {
-						body string `json:"body"`
+						Body string `json:"body"`
 					} `json:"text"`
 				} `json:"messages"`
 			} `json:"value"`
