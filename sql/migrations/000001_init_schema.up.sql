@@ -5,7 +5,7 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 CREATE TABLE tenants (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     name VARCHAR(255) NOT NULL,
-    vertical VARCHAR(50) NOT NULL DEFAULT 'clinic', -- clinic, salon, real_estate
+    vertical VARCHAR(50) NOT NULL DEFAULT 'clinic',
     whatsapp_phone_number VARCHAR(20) NOT NULL,
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
@@ -16,7 +16,7 @@ CREATE TABLE tenants (
 CREATE TABLE business_hours (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
-    day_of_week SMALLINT NOT NULL, -- 0 (Sunday) to 6 (Saturday)
+    day_of_week SMALLINT NOT NULL,
     start_time TIME NOT NULL,
     end_time TIME NOT NULL,
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
@@ -30,17 +30,15 @@ CREATE TABLE leads (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
     caller_phone_number VARCHAR(20) NOT NULL,
-    status VARCHAR(20) NOT NULL DEFAULT 'new', -- new, contacted, hot, warm, cold, opted_out
+    status VARCHAR(20) NOT NULL DEFAULT 'new',
     score INTEGER NOT NULL DEFAULT 0,
     score_reason TEXT,
-    last_interaction_at TIMESTAMP WITH TIME ZONE,
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
-    UNIQUE (tenant_id, caller_phone_number)
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
 );
 
-CREATE INDEX idx_leads_tenant_status ON leads (tenant_id, status);
-CREATE INDEX idx_leads_created_at ON leads (created_at DESC);
+CREATE INDEX idx_leads_tenant_caller ON leads (tenant_id, caller_phone_number);
+CREATE INDEX idx_leads_created_at ON leads (tenant_id, created_at);
 
 -- Call Events Table
 CREATE TABLE call_events (
@@ -48,28 +46,27 @@ CREATE TABLE call_events (
     tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
     lead_id UUID REFERENCES leads(id) ON DELETE SET NULL,
     caller_phone_number VARCHAR(20) NOT NULL,
-    call_type VARCHAR(20) NOT NULL, -- missed, forwarded, answered
-    provider VARCHAR(50) NOT NULL, -- exotel, knowlarity, etc.
+    receiver_phone_number VARCHAR(20) NOT NULL,
+    call_status VARCHAR(50) NOT NULL,
     provider_call_id VARCHAR(255),
-    metadata JSONB DEFAULT '{}',
+    raw_payload JSONB,
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
 );
 
-CREATE INDEX idx_call_events_tenant_created ON call_events (tenant_id, created_at DESC);
-CREATE INDEX idx_call_events_lead ON call_events (lead_id);
+CREATE INDEX idx_call_events_tenant ON call_events (tenant_id);
 
 -- Outbox Messages Table
 CREATE TABLE outbox_messages (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
     lead_id UUID NOT NULL REFERENCES leads(id) ON DELETE CASCADE,
-    message_type VARCHAR(20) NOT NULL, -- whatsapp, email
-    template_id VARCHAR(255),
+    recipient_phone VARCHAR(20) NOT NULL,
+    template_name VARCHAR(100) NOT NULL,
     payload JSONB NOT NULL,
-    status VARCHAR(20) NOT NULL DEFAULT 'pending', -- pending, sent, failed, delivered
-    error_message TEXT,
+    status VARCHAR(20) NOT NULL DEFAULT 'pending',
     attempts INTEGER NOT NULL DEFAULT 0,
-    next_attempt_at TIMESTAMP WITH TIME ZONE,
+    next_attempt_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+    error_message TEXT,
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
 );
@@ -81,7 +78,7 @@ CREATE INDEX idx_outbox_lead ON outbox_messages (lead_id);
 CREATE TABLE scoring_rules (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
-    rule_type VARCHAR(20) NOT NULL, -- keyword, pattern, behavior
+    rule_type VARCHAR(20) NOT NULL,
     pattern TEXT NOT NULL,
     points INTEGER NOT NULL,
     reason TEXT NOT NULL,
