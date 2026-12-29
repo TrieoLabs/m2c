@@ -4,10 +4,9 @@ import (
 	"database/sql"
 	"fmt"
 	"log"
-	"os"
 	"time"
 
-	 "github.com/your-org/m2c/pkg/webhook"
+	"github.com/your-org/m2c/pkg/meta"
 )
 
 type SummaryCron struct {
@@ -56,10 +55,8 @@ func (s *SummaryCron) runDailySummary() {
 
 		summaryMsg := fmt.Sprintf("Daily Clinic Summary: %s - Total appointments today (%s): %d", name, time.Now().Format("2006-01-02"), apptsCount)
 		
-		token := os.Getenv("WHATSAPP_TOKEN")
-		phoneID := os.Getenv("WHATSAPP_PHONE_ID")
-		client := webhook.NewWhatsAppClient(token, phoneID)
-		err = client.SendMessage("system", summaryMsg)
+		client := meta.NewClient()
+		err = client.SendWhatsAppMessage(tenantID, summaryMsg)
 		if err != nil {
 			log.Printf("Failed to dispatch daily summary for tenant %s: %v", tenantID, err)
 		}

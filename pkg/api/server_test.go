@@ -60,3 +60,14 @@ func TestNotFoundEndpoint(t *testing.T) {
 		t.Errorf("Expected status 404, got %d", rec.Code)
 	}
 }
+
+func TestRootEndpoint(t *testing.T) {
+	srv := NewServer(nil)
+	req := httptest.NewRequest("GET", "/", nil)
+	rec := httptest.NewRecorder()
+	srv.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK && rec.Code != http.StatusNotFound {
+		t.Errorf("Expected status 200 or 404 for root, got %d", rec.Code)
+	}
+}
