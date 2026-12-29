@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"log"
 	"net/http"
 	"os"
@@ -9,6 +10,8 @@ import (
 	"syscall"
 	"time"
 
+	_ "github.com/lib/pq"
+	"github.com/your-org/m2c/pkg/meta"
 	"github.com/your-org/m2c/pkg/outbox"
 	"github.com/your-org/m2c/pkg/webhook"
 )
@@ -17,9 +20,24 @@ func main() {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
+	// Initialize Database
+	dbURL := os.Getenv("DATABASE_URL")
+	if dbURL == "" {
+		log.Fatal("DATABASE_URL environment variable is required")
+	}
+
+	db, err := sql.Open("postgres", dbURL)
+	if err != nil {
+		log.Fatalf("failed to connect to database: %v", err)
+	}
+	defer db.Close()
+
+	// Initialize Meta Client
+	metaClient := meta.NewClient()
+
 	// Start outbox processor
-	outboxProcessor := outbox.NewProcessor()
-	go outboxProcessor.Run(ctx)
+	outboxProcessor := outbox.NewProcessor(db, 5*time.Second, 10, metaClient)
+	go outboxProcessor.Start(ctx)
 
 	// Setup HTTP server
 	mux := http.NewServeMux()

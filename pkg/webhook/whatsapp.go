@@ -51,3 +51,26 @@ func ParseWhatsAppInbound(r *http.Request) ([]ProcessedMessage, error) {
 
 	return results, nil
 }
+
+func HandleWhatsAppInbound(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method Not Allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	messages, err := ParseWhatsAppInbound(r)
+	if err != nil {
+		http.Error(w, "Bad Request", http.StatusBadRequest)
+		return
+	}
+
+	// In a full implementation, we would persist these messages or trigger further logic.
+	// For now, we just acknowledge receipt.
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"status":   "ok",
+		"count":    len(messages),
+		"messages": messages,
+	})
+}

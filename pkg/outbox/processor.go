@@ -3,21 +3,26 @@ package outbox
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"log"
 	"time"
+
+	"github.com/your-org/m2c/pkg/meta"
 )
 
 type Processor struct {
-	DB            *sql.DB
-	PollInterval  time.Duration
-	BatchSize     int
+	DB           *sql.DB
+	PollInterval time.Duration
+	BatchSize    int
+	MetaClient   *meta.Client
 }
 
-func NewProcessor(db *sql.DB, pollInterval time.Duration, batchSize int) *Processor {
+func NewProcessor(db *sql.DB, pollInterval time.Duration, batchSize int, metaClient *meta.Client) *Processor {
 	return &Processor{
 		DB:           db,
 		PollInterval: pollInterval,
 		BatchSize:    batchSize,
+		MetaClient:   metaClient,
 	}
 }
 
@@ -57,19 +62,47 @@ func (p *Processor) processBatch(ctx context.Context) error {
 	}
 	defer rows.Close()
 
-	var ids []int64
-	for rows.Next() {
-		var id int64
-		var tenantID, eventType string
-		var payload []byte
-		if err := rows.Scan(&id, &tenantID, &eventType, &payload); err != nil {
-			continue
-		}
-		ids = append(ids, id)
+	type OutboxItem struct {
+		ID        int64
+		TenantID  string
+		EventType string
+		Payload   []byte
 	}
 
-	if len(ids) == 0 {
+	var items []OutboxItem
+	for rows.Next() {
+		var item OutboxItem
+		if err := rows.Scan(&item.ID, &item.TenantID, &item.EventType, &item.Payload); err != nil {
+			continue
+		}
+		items = append(items, item)
+	}
+
+	if len(items) == 0 {
 		return tx.Commit()
+	}
+
+	var ids []int64
+	for _, item := range items {
+		ids = append(ids, item.ID)
+
+		// Dispatch logic based on event type
+		if item.EventType == "whatsapp_template" {
+			var payload struct {
+				To         string   `json:"to"`
+				Template   string   `json:"template"`
+				Parameters []string `json:"parameters"`
+			}
+			if err := json.Unmarshal(item.Payload, &payload); err != nil {
+				log.Printf("failed to unmarshal outbox payload for id %d: %v", item.ID, err)
+				continue
+			}
+
+			if err := p.MetaClient.SendUtilityTemplate(ctx, payload.To, payload.Template, payload.Parameters); err != nil {
+				log.Printf("failed to send whatsapp template for id %d: %v", item.ID, err)
+				// In a production system, we might mark this as failed or retry
+			}
+		}
 	}
 
 	_, err = tx.ExecContext(ctx, `
