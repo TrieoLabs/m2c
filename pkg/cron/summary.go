@@ -1,6 +1,7 @@
 package cron
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 	"log"
@@ -21,12 +22,12 @@ func (s *SummaryCron) Start(interval time.Duration) {
 	ticker := time.NewTicker(interval)
 	go func() {
 		for range ticker.C {
-			s.runDailySummary()
+			s.RunDailySummary()
 		}
 	}()
 }
 
-func (s *SummaryCron) runDailySummary() {
+func (s *SummaryCron) RunDailySummary() {
 	log.Println("Running daily clinic summary cron job...")
 	if s.db == nil {
 		log.Println("Database connection is nil for summary cron")
@@ -53,10 +54,12 @@ func (s *SummaryCron) runDailySummary() {
 			apptsCount = 0
 		}
 
-		summaryMsg := fmt.Sprintf("Daily Clinic Summary: %s - Total appointments today (%s): %d", name, time.Now().Format("2006-01-02"), apptsCount)
+	summaryMsg := fmt.Sprintf("Daily Clinic Summary: %s - Total appointments today (%s): %d", name, time.Now().Format("2006-01-02"), apptsCount)
 		
 		client := meta.NewClient()
-		err = client.SendWhatsAppMessage(tenantID, summaryMsg)
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		err = client.SendUtilityTemplate(ctx, tenantID, "clinic_daily_summary", []string{summaryMsg})
+		cancel()
 		if err != nil {
 			log.Printf("Failed to dispatch daily summary for tenant %s: %v", tenantID, err)
 		}
